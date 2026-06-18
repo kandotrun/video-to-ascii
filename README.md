@@ -21,6 +21,16 @@ npx -y -p node@24 -c 'npm run dev'
 
 Then open `http://127.0.0.1:3000`.
 
+## Expose through Cloudflare Tunnel
+
+For a temporary public preview, keep the dev server running and start a quick tunnel:
+
+```bash
+cloudflared tunnel --no-autoupdate --url http://127.0.0.1:3007
+```
+
+Quick tunnels are ephemeral and public to anyone with the generated `trycloudflare.com` URL. Use a named tunnel and real auth before production use.
+
 ## Smoke-test without the browser
 
 ```bash
