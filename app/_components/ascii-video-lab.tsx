@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type DragEvent } from "react";
 
 type RenderResult = {
   ok: true;
@@ -37,6 +37,7 @@ export function AsciiVideoLab() {
   const [status, setStatus] = useState<"idle" | "rendering" | "done" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RenderResult | null>(null);
+  const [dragActive, setDragActive] = useState(false);
 
   const canRender = Boolean(file) && status !== "rendering";
   const agentPrompt = useMemo(() => {
@@ -72,6 +73,51 @@ export function AsciiVideoLab() {
     }
   }
 
+  function selectVideo(nextFile: File | null) {
+    if (!nextFile) return;
+
+    if (!isVideoFile(nextFile)) {
+      setError("MP4 / MOV / WebM などの動画ファイルをドロップしてください。");
+      setStatus("error");
+      setFile(null);
+      return;
+    }
+
+    setFile(nextFile);
+    setStatus("idle");
+    setError(null);
+    setResult(null);
+  }
+
+  function handleDragEnter(event: DragEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setDragActive(true);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+    setDragActive(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const nextTarget = event.relatedTarget;
+    if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return;
+    setDragActive(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setDragActive(false);
+    selectVideo(event.dataTransfer.files?.[0] ?? null);
+  }
+
   return (
     <main className="min-h-dvh overflow-hidden bg-[#050509] text-zinc-50">
       <div className="pointer-events-none fixed inset-0 opacity-70">
@@ -99,26 +145,33 @@ export function AsciiVideoLab() {
         <div className="grid flex-1 gap-5 py-6 lg:grid-cols-[420px_1fr]">
           <aside className="rounded-[2rem] border border-white/10 bg-white/[0.045] p-5 shadow-2xl shadow-black/30 backdrop-blur-xl">
             <button
-              className="group flex min-h-56 w-full flex-col items-center justify-center rounded-[1.5rem] border border-dashed border-cyan-200/25 bg-black/30 p-6 text-center transition hover:border-cyan-200/60 hover:bg-cyan-200/[0.04]"
+              aria-label="Choose or drop a video file"
+              className={`group relative flex min-h-56 w-full flex-col items-center justify-center overflow-hidden rounded-[1.5rem] border border-dashed p-6 text-center transition ${
+                dragActive
+                  ? "scale-[1.01] border-cyan-100 bg-cyan-200/[0.10] shadow-[0_0_60px_rgba(34,211,238,.25)]"
+                  : "border-cyan-200/25 bg-black/30 hover:border-cyan-200/60 hover:bg-cyan-200/[0.04]"
+              }`}
               onClick={() => inputRef.current?.click()}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                setFile(event.dataTransfer.files?.[0] ?? null);
-              }}
+              onDragEnter={handleDragEnter}
+              onDragLeave={handleDragLeave}
+              onDragOver={handleDragOver}
+              onDrop={handleDrop}
               type="button"
             >
+              <span className="pointer-events-none absolute inset-3 rounded-[1.2rem] border border-white/10 opacity-0 transition group-hover:opacity-100" />
               <span className="mb-4 rounded-full border border-white/10 bg-white/10 px-4 py-2 font-mono text-xs uppercase tracking-[0.22em] text-cyan-100">
-                choose video
+                {dragActive ? "drop to load" : "choose video"}
               </span>
               <span className="text-lg font-medium text-white">{file ? file.name : "Drop in a short MP4 / MOV / WebM"}</span>
-              <span className="mt-2 text-sm text-zinc-400">Prototype cap: 80MB upload, 20s render window</span>
+              <span className="mt-2 text-sm text-zinc-400">
+                {dragActive ? "離すとこの動画を読み込みます" : "Prototype cap: 80MB upload, 20s render window"}
+              </span>
             </button>
             <input
               ref={inputRef}
               accept="video/*"
               className="hidden"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => selectVideo(event.target.files?.[0] ?? null)}
               type="file"
             />
 
@@ -211,6 +264,11 @@ export function AsciiVideoLab() {
       </section>
     </main>
   );
+}
+
+function isVideoFile(file: File) {
+  if (file.type.startsWith("video/")) return true;
+  return /\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(file.name);
 }
 
 function NumberField(props: {
